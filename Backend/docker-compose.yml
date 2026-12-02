@@ -4,6 +4,8 @@ services:
     container_name: farmer-backend
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
       MONGODB_URI: mongodb://mongodb:27017/farmer_ai
     depends_on:

@@ -56,6 +56,9 @@ export const verifyCropImage = async (req, res) => {
     console.error("Crop image verification failed:", {
       code: error.code || "UNEXPECTED_ERROR",
       message: error.message,
+      causeCode: error.cause?.cause?.code || error.cause?.code,
+      causeName: error.cause?.name,
+      upstreamMessage: error.upstreamMessage,
     });
 
     if (error instanceof CropVerificationError) {

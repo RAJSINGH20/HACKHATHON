@@ -32,8 +32,13 @@ if (!Number.isInteger(requestTimeout) || requestTimeout < 1000) {
 }
 
 export class CropVerificationError extends Error {
-  constructor(message, statusCode = 502, code = "CROP_VERIFICATION_FAILED") {
-    super(message);
+  constructor(
+    message,
+    statusCode = 502,
+    code = "CROP_VERIFICATION_FAILED",
+    cause
+  ) {
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "CropVerificationError";
     this.statusCode = statusCode;
     this.code = code;
@@ -41,7 +46,9 @@ export class CropVerificationError extends Error {
 }
 
 export const CROP_VERIFICATION_MODEL =
-  process.env.GEMINI_VISION_MODEL || "gemini-3.5-flash-lite";
+  process.env.GEMINI_VISION_MODEL ||
+  process.env.GEMINI_MODEL ||
+  "gemini-3.5-flash-lite";
 
 const getGeminiError = (error) => {
   if (error?.name === "TimeoutError" || error?.name === "AbortError") {
@@ -55,7 +62,8 @@ const getGeminiError = (error) => {
   return new CropVerificationError(
     "Gemini is unavailable to the backend. Check the Gemini API key, model name, and network connection.",
     503,
-    "VISION_MODEL_UNAVAILABLE"
+    "VISION_MODEL_UNAVAILABLE",
+    error
   );
 };
 
@@ -225,7 +233,7 @@ export const classifyCropImage = async (
   let response;
   try {
     response = await fetchImpl(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_VISION_MODEL)}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(CROP_VERIFICATION_MODEL)}:generateContent`,
       {
         method: "POST",
         headers: {
@@ -278,7 +286,28 @@ export const classifyCropImage = async (
   }
 
   if (!response.ok) {
-    throw new CropVerificationError(
+    let upstreamMessage;
+    try {
+      const errorBody = await response.json();
+      if (typeof errorBody.error?.message === "string") {
+        upstreamMessage = errorBody.error.message
+          .split(apiKey)
+          .join("[REDACTED]")
+          .slice(0, 500);
+      }
+    } catch {
+      // Some gateways return an empty or non-JSON error body.
+    }
+
+    if (upstreamMessage && /api key not valid|api_key_invalid/i.test(upstreamMessage)) {
+      throw new CropVerificationError(
+        "Gemini rejected the API key. Create a valid Gemini API key and update the backend environment.",
+        502,
+        "GEMINI_API_KEY_INVALID"
+      );
+    }
+
+    const verificationError = new CropVerificationError(
       response.status === 401 || response.status === 403
         ? "Gemini rejected the API key or does not have access to the configured model."
         : response.status === 429
@@ -291,6 +320,8 @@ export const classifyCropImage = async (
           ? "GEMINI_RATE_LIMITED"
           : "GEMINI_API_ERROR"
     );
+    verificationError.upstreamMessage = upstreamMessage;
+    throw verificationError;
   }
 
   let result;

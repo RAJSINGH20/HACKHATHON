@@ -199,6 +199,35 @@ test("reports Gemini authentication failures without exposing the API key", asyn
   }
 });
 
+test("identifies Gemini 400 responses that indicate an invalid API key", async () => {
+  const previousApiKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-gemini-api-key";
+  try {
+    await assert.rejects(
+      classifyCropImage(makeImage(), "Wheat", {
+        fetchImpl: async () => ({
+          ok: false,
+          status: 400,
+          async json() {
+            return { error: { message: "API key not valid. Please pass a valid API key." } };
+          },
+        }),
+      }),
+      {
+        code: "GEMINI_API_KEY_INVALID",
+        message:
+          "Gemini rejected the API key. Create a valid Gemini API key and update the backend environment.",
+      }
+    );
+  } finally {
+    if (previousApiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = previousApiKey;
+    }
+  }
+});
+
 test("verification tokens are bound to exact image bytes and selected crop", () => {
   const previousSecret = process.env.CROP_VERIFICATION_SECRET;
   process.env.CROP_VERIFICATION_SECRET = "test-secret-with-at-least-32-characters";

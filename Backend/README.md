@@ -15,16 +15,19 @@ it or expose it in frontend code):
 
 ```dotenv
 GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_VISION_MODEL=gemini-3.5-flash-lite
 CROP_VERIFICATION_MIN_CONFIDENCE=0.78
 CROP_VERIFICATION_TIMEOUT_MS=90000
 CROP_VERIFICATION_SECRET=replace_with_a_random_secret_at_least_32_characters_long
 ```
 
-`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. Set it only if you want to
-use a different Gemini model that supports image input. On Render or another
-host, configure `GEMINI_API_KEY` and the signing secret as backend environment
-variables.
+`GEMINI_VISION_MODEL` defaults to `gemini-3.5-flash-lite`. The older
+`GEMINI_MODEL` variable is also accepted when `GEMINI_VISION_MODEL` is unset.
+Set the model only if you want to use a different Gemini model that supports
+image input. Docker Compose loads `Backend/.env` into the backend container.
+On Render or another host, configure `GEMINI_API_KEY`, the signing secret, and
+optionally `GEMINI_VISION_MODEL` as backend environment variables; local `.env`
+files are not automatically available to hosted deployments.
 
 Generate a signing secret with:
 
