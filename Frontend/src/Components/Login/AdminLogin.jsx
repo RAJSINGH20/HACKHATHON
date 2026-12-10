@@ -40,12 +40,16 @@ const AdminLogin = () => {
 
       if (
         !res.data?.user?.id ||
-        res.data.user.role !== "admin"
+        res.data.user.role !== "admin" ||
+        !res.data.token
       ) {
-        throw new Error("The server did not return a valid admin account.");
+        throw new Error("The server did not return a valid admin session.");
       }
 
-      setAuthenticatedUser("admin", res.data.user);
+      setAuthenticatedUser("admin", {
+        ...res.data.user,
+        token: res.data.token,
+      });
       navigate("/admin-dashboard");
     } catch (err) {
       console.error(

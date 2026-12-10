@@ -43,6 +43,11 @@ const farmerSchema = new mongoose.Schema(
             default: "farmer",
             enum: ["farmer"],
         },
+        approvalStatus: {
+            type: String,
+            enum: ["pending", "approved", "rejected"],
+            default: "pending",
+        },
     },
     { timestamps: true }
 );

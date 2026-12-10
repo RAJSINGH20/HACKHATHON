@@ -27,6 +27,7 @@ const restoreAuthenticatedUsers = () => {
               email: user.email,
               mobile: user.mobile,
               role: user.role,
+              token: user.token,
             },
           ],
         ];
@@ -56,6 +57,7 @@ export const AuthProvider = ({ children }) => {
               email: user.email,
               mobile: user.mobile,
               role: user.role,
+              token: user.token,
             },
           ],
         ];

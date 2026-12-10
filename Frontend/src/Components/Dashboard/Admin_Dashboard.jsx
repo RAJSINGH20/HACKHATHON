@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { useAuth } from "../../context/AuthContext.jsx";
 import {
   Phone, Mail, MapPin, Menu, ArrowLeft,
   ShieldCheck, User, Landmark, Users, ClipboardList,
-  FileCheck2, BarChart3,
+  BarChart3, Plus, Pencil, Trash2, X,
 } from "lucide-react";
 
 
@@ -90,7 +91,7 @@ const StatCard = ({ label, value, icon: Icon }) => (
   </div>
 );
 
-const AdminControlPage = ({ onBack }) => {
+const AdminControlPage = ({ onBack, adminToken }) => {
   const [aadhaarRecord, setAadhaarRecord] = useState(null);
   const [aadhaarLoading, setAadhaarLoading] = useState(true);
   const [aadhaarError, setAadhaarError] = useState("");
@@ -188,6 +189,15 @@ const AdminControlPage = ({ onBack }) => {
           </div>
         </div>
 
+          <PendingFarmerApprovals adminToken={adminToken} />
+
+          <AccountManagement
+            title="Admin accounts"
+            endpoint={{ list: "get_admins", record: "admin", create: "admin_register" }}
+            listKey="admins"
+            fields={ADMIN_FIELDS}
+          />
+
         {/* <div className="bg-white rounded-xl border border-stone-200 p-6">
           <h3 className="font-serif text-lg text-green-900 mb-4">Recent slot requests</h3>
           <div className="divide-y divide-stone-100">
@@ -218,10 +228,282 @@ const DataMessage = ({ children, retry }) => (
   </div>
 );
 
+const PendingFarmerApprovals = ({ adminToken }) => {
+  const [farmers, setFarmers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatingId, setUpdatingId] = useState("");
+
+  const loadPendingFarmers = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+      const { data } = await axios.get(
+        `${BACKEND_URL}/api/auth/farmers/pending-approval`,
+        { headers: { Authorization: `Bearer ${adminToken}` } }
+      );
+      setFarmers(data.farmers || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not load pending farmer registrations.");
+    } finally {
+      setLoading(false);
+    }
+  }, [adminToken]);
+
+  useEffect(() => {
+    loadPendingFarmers();
+  }, [loadPendingFarmers]);
+
+  const decideFarmer = async (farmer, approvalStatus) => {
+    setUpdatingId(farmer._id);
+    setError("");
+    try {
+      await axios.patch(
+        `${BACKEND_URL}/api/auth/farmer/${farmer._id}/approval`,
+        { approvalStatus },
+        { headers: { Authorization: `Bearer ${adminToken}` } }
+      );
+      setFarmers((current) => current.filter((entry) => entry._id !== farmer._id));
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not update farmer approval.");
+    } finally {
+      setUpdatingId("");
+    }
+  };
+
+  return (
+    <section className="mt-8 rounded-xl border border-amber-200 bg-white p-6">
+      <h3 className="mb-4 font-serif text-lg text-green-900">Pending farmer approvals</h3>
+      {loading && <DataMessage>Loading pending registrations...</DataMessage>}
+      {!loading && error && <DataMessage retry={loadPendingFarmers}>{error}</DataMessage>}
+      {!loading && !error && farmers.length === 0 && <DataMessage>No farmer registrations are waiting for approval.</DataMessage>}
+      {!loading && farmers.length > 0 && (
+        <div className="divide-y divide-stone-100">
+          {farmers.map((farmer) => (
+            <div key={farmer._id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div className="text-sm">
+                <p className="font-semibold text-stone-800">{farmer.name}</p>
+                <p className="text-stone-500">
+                  {farmer.mobile} · {farmer.village}, {farmer.district}, {farmer.state}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={updatingId === farmer._id}
+                  onClick={() => decideFarmer(farmer, "approved")}
+                  className="rounded-md bg-green-700 px-3 py-2 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-60"
+                >
+                  {updatingId === farmer._id ? "Saving..." : "Approve"}
+                </button>
+                <button
+                  type="button"
+                  disabled={updatingId === farmer._id}
+                  onClick={() => decideFarmer(farmer, "rejected")}
+                  className="rounded-md border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                >
+                  Reject
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};
+
+const ADMIN_FIELDS = [
+  { name: "name", label: "Full name" },
+  { name: "email", label: "Email", type: "email" },
+  { name: "mobile", label: "Mobile" },
+  { name: "department", label: "Department" },
+  { name: "adminId", label: "Admin ID" },
+];
+
+const GOVT_FIELDS = [
+  { name: "name", label: "Full name" },
+  { name: "email", label: "Email", type: "email" },
+  { name: "mobile", label: "Mobile" },
+  { name: "department", label: "Department" },
+  { name: "governmentId", label: "Government ID" },
+  { name: "office", label: "Office" },
+];
+
+const AccountManagement = ({ title, endpoint, listKey, fields }) => {
+  const [accounts, setAccounts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [form, setForm] = useState({});
+  const [editingAccount, setEditingAccount] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const loadAccounts = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+      const { data } = await axios.get(`${BACKEND_URL}/api/auth/${endpoint.list}`);
+      setAccounts(data[listKey] || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || `Could not load ${title.toLowerCase()}.`);
+    } finally {
+      setLoading(false);
+    }
+  }, [endpoint.list, listKey, title]);
+
+  useEffect(() => {
+    loadAccounts();
+  }, [loadAccounts]);
+
+  const beginAdd = () => {
+    setEditingAccount(null);
+    setForm(Object.fromEntries([
+      ...fields.map(({ name }) => [name, ""]),
+      ["password", ""],
+    ]));
+    setFormError("");
+    setFormOpen(true);
+  };
+
+  const beginEdit = (account) => {
+    setEditingAccount(account);
+    setForm(Object.fromEntries(fields.map(({ name }) => [name, account[name] || ""])));
+    setFormError("");
+    setFormOpen(true);
+  };
+
+  const saveAccount = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setFormError("");
+    try {
+      if (editingAccount) {
+        await axios.put(`${BACKEND_URL}/api/auth/${endpoint.record}/${editingAccount._id}`, form);
+      } else {
+        await axios.post(`${BACKEND_URL}/api/auth/${endpoint.create}`, form);
+      }
+      setFormOpen(false);
+      await loadAccounts();
+    } catch (requestError) {
+      setFormError(requestError.response?.data?.message || `Could not save ${title.toLowerCase()}.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteAccount = async (account) => {
+    if (!window.confirm(`Delete ${account.name}'s ${title.toLowerCase()} record? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      await axios.delete(`${BACKEND_URL}/api/auth/${endpoint.record}/${account._id}`);
+      setAccounts((current) => current.filter((entry) => entry._id !== account._id));
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || `Could not delete ${title.toLowerCase()}.`);
+    }
+  };
+
+  return (
+    <section className="mt-8 rounded-xl border border-stone-200 bg-white p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-serif text-lg text-green-900">{title}</h3>
+        <button
+          type="button"
+          onClick={beginAdd}
+          className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"
+        >
+          <Plus size={16} /> Add {title.slice(0, -1).toLowerCase()}
+        </button>
+      </div>
+      {formOpen && (
+        <form onSubmit={saveAccount} className="mb-6 rounded-xl border border-green-100 bg-green-50/50 p-4">
+          <div className="mb-4 flex items-center justify-between">
+            <h4 className="font-semibold text-green-900">
+              {editingAccount ? `Edit ${title.slice(0, -1).toLowerCase()}` : `Add ${title.slice(0, -1).toLowerCase()}`}
+            </h4>
+            <button type="button" onClick={() => setFormOpen(false)} aria-label="Close form" className="rounded p-1 text-stone-500 hover:bg-white">
+              <X size={18} />
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {fields.map(({ name, label, type }) => (
+              <label key={name} className="text-sm font-medium text-stone-700">
+                {label}
+                <input
+                  required
+                  type={type || "text"}
+                  value={form[name] || ""}
+                  onChange={(event) => setForm((current) => ({ ...current, [name]: event.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-normal outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+                />
+              </label>
+            ))}
+            {!editingAccount && (
+              <label className="text-sm font-medium text-stone-700">
+                Initial password
+                <input
+                  required
+                  minLength={6}
+                  type="password"
+                  value={form.password || ""}
+                  onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-normal outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+                />
+              </label>
+            )}
+          </div>
+          {formError && <p role="alert" className="mt-3 text-sm text-red-600">{formError}</p>}
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" onClick={() => setFormOpen(false)} className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 hover:bg-white">Cancel</button>
+            <button type="submit" disabled={saving} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60">
+              {saving ? "Saving..." : editingAccount ? "Save changes" : "Add"}
+            </button>
+          </div>
+        </form>
+      )}
+      {loading && <DataMessage>Loading records...</DataMessage>}
+      {!loading && error && <DataMessage retry={loadAccounts}>{error}</DataMessage>}
+      {!loading && !error && accounts.length === 0 && <DataMessage>No records found.</DataMessage>}
+      {!loading && !error && accounts.length > 0 && (
+        <div className="divide-y divide-stone-100">
+          {accounts.map((account) => (
+            <div key={account._id} className="grid gap-2 py-4 text-sm md:grid-cols-[repeat(3,minmax(0,1fr))_auto] md:items-center">
+              <span className="font-semibold text-stone-800">{account.name}</span>
+              <span className="text-stone-500">{account.email}</span>
+              <span className="text-stone-500">{account.department}</span>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => beginEdit(account)} aria-label={`Edit ${account.name}`} className="inline-flex items-center gap-1 rounded-md border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:border-green-600 hover:text-green-800">
+                  <Pencil size={14} /> Edit
+                </button>
+                <button type="button" onClick={() => deleteAccount(account)} aria-label={`Delete ${account.name}`} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">
+                  <Trash2 size={14} /> Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};
+
 const FarmerControlPage = ({ onBack }) => {
   const [farmers, setFarmers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [editingFarmer, setEditingFarmer] = useState(null);
+  const [form, setForm] = useState({
+    name: "",
+    mobile: "",
+    aadhaar: "",
+    village: "",
+    district: "",
+    state: "",
+  });
 
   const loadFarmers = async () => {
     try {
@@ -240,6 +522,55 @@ const FarmerControlPage = ({ onBack }) => {
     loadFarmers();
   }, []);
 
+  const openEditForm = (farmer) => {
+    setEditingFarmer(farmer);
+    setForm({
+      name: farmer.name || "",
+      mobile: farmer.mobile || "",
+      aadhaar: farmer.aadhaar || "",
+      village: farmer.village || "",
+      district: farmer.district || "",
+      state: farmer.state || "",
+    });
+    setFormError("");
+  };
+
+  const handleSaveFarmer = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setFormError("");
+
+    try {
+      await axios.put(
+        `${BACKEND_URL}/api/auth/farmer/${editingFarmer._id}`,
+        form
+      );
+      setEditingFarmer(null);
+      await loadFarmers();
+    } catch (requestError) {
+      setFormError(
+        requestError.response?.data?.message || "Could not save farmer record."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteFarmer = async (farmer) => {
+    if (!window.confirm(`Delete the farmer record for ${farmer.name}? This cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      await axios.delete(`${BACKEND_URL}/api/auth/farmer/${farmer._id}`);
+      setFarmers((currentFarmers) =>
+        currentFarmers.filter((currentFarmer) => currentFarmer._id !== farmer._id)
+      );
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not delete farmer record.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-stone-50">
       <ControllerHeader title="Farmer Control" subtitle="Live farmer registrations and profiles" icon={Users} onBack={onBack} />
@@ -251,17 +582,93 @@ const FarmerControlPage = ({ onBack }) => {
         </div>
         <div className="bg-white rounded-xl border border-stone-200 p-6">
           <h3 className="font-serif text-lg text-green-900 mb-4">Registered farmers</h3>
+          {editingFarmer && (
+            <form onSubmit={handleSaveFarmer} className="mb-6 rounded-xl border border-green-100 bg-green-50/50 p-4">
+              <div className="mb-4 flex items-center justify-between">
+                <h4 className="font-semibold text-green-900">Edit farmer</h4>
+                <button
+                  type="button"
+                  onClick={() => setEditingFarmer(null)}
+                  aria-label="Close farmer form"
+                  className="rounded p-1 text-stone-500 hover:bg-white"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  ["name", "Full name"],
+                  ["mobile", "Mobile number"],
+                  ["aadhaar", "Aadhaar number"],
+                  ["village", "Village"],
+                  ["district", "District"],
+                  ["state", "State"],
+                ].map(([field, label]) => (
+                  <label key={field} className="text-sm font-medium text-stone-700">
+                    {label}
+                    <input
+                      required
+                      name={field}
+                      value={form[field]}
+                      onChange={(event) =>
+                        setForm((currentForm) => ({
+                          ...currentForm,
+                          [field]: event.target.value,
+                        }))
+                      }
+                      className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-normal outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+                    />
+                  </label>
+                ))}
+              </div>
+              {formError && <p role="alert" className="mt-3 text-sm text-red-600">{formError}</p>}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingFarmer(null)}
+                  className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 hover:bg-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {saving ? "Saving..." : "Save changes"}
+                </button>
+              </div>
+            </form>
+          )}
           {loading && <DataMessage>Loading farmer records...</DataMessage>}
           {!loading && error && <DataMessage retry={loadFarmers}>{error}</DataMessage>}
           {!loading && !error && farmers.length === 0 && <DataMessage>No farmer records found.</DataMessage>}
           {!loading && !error && farmers.length > 0 && (
             <div className="divide-y divide-stone-100">
               {farmers.map((farmer) => (
-                <div key={farmer._id} className="grid gap-2 py-4 text-sm md:grid-cols-4 md:items-center">
+                <div key={farmer._id} className="grid gap-2 py-4 text-sm md:grid-cols-[1fr_1fr_1.5fr_1fr_auto] md:items-center">
                   <span className="font-semibold text-stone-800">{farmer.name}</span>
                   <span className="text-stone-500">{farmer.mobile}</span>
                   <span className="text-stone-500">{farmer.village}, {farmer.district}</span>
                   <span className="text-stone-500">{farmer.state}</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(farmer)}
+                      aria-label={`Edit ${farmer.name}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:border-green-600 hover:text-green-800"
+                    >
+                      <Pencil size={14} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteFarmer(farmer)}
+                      aria-label={`Delete ${farmer.name}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 size={14} /> Delete
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -273,54 +680,16 @@ const FarmerControlPage = ({ onBack }) => {
 };
 
 const GovtControlPage = ({ onBack }) => {
-  const [governmentUsers, setGovernmentUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const loadGovernmentUsers = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const { data } = await axios.get(`${BACKEND_URL}/api/auth/get_govt`);
-      setGovernmentUsers(data.governmentUsers || []);
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || "Could not load government records.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadGovernmentUsers();
-  }, []);
-
   return (
     <div className="min-h-screen bg-stone-50">
       <ControllerHeader title="Govt Control" subtitle="Live government registrations and offices" icon={Landmark} onBack={onBack} />
       <div className="max-w-6xl mx-auto px-6 py-10">
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-10">
-          <StatCard label="Government users" value={governmentUsers.length} icon={Users} />
-          <StatCard label="Departments" value={new Set(governmentUsers.map((user) => user.department)).size} icon={FileCheck2} />
-          <StatCard label="Offices" value={new Set(governmentUsers.map((user) => user.office)).size} icon={Landmark} />
-        </div>
-        <div className="bg-white rounded-xl border border-stone-200 p-6">
-          <h3 className="font-serif text-lg text-green-900 mb-4">Registered government users</h3>
-          {loading && <DataMessage>Loading government records...</DataMessage>}
-          {!loading && error && <DataMessage retry={loadGovernmentUsers}>{error}</DataMessage>}
-          {!loading && !error && governmentUsers.length === 0 && <DataMessage>No government records found.</DataMessage>}
-          {!loading && !error && governmentUsers.length > 0 && (
-            <div className="divide-y divide-stone-100">
-              {governmentUsers.map((user) => (
-                <div key={user._id} className="grid gap-2 py-4 text-sm md:grid-cols-4 md:items-center">
-                  <span className="font-semibold text-stone-800">{user.name}</span>
-                  <span className="text-stone-500">{user.email}</span>
-                  <span className="text-stone-500">{user.department}</span>
-                  <span className="text-stone-500">{user.office}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <AccountManagement
+          title="Government accounts"
+          endpoint={{ list: "get_govt", record: "govt", create: "govt_register" }}
+          listKey="governmentUsers"
+          fields={GOVT_FIELDS}
+        />
       </div>
     </div>
   );
@@ -333,6 +702,7 @@ const AdminDashboard = () => {
   const [page, setPage] = useState("dashboard"); // dashboard | admin | farmer | govt
 
   const navigate = useNavigate();
+  const { users } = useAuth();
 
   const scrollTo = (id) => {
     setMenuOpen(false);
@@ -344,7 +714,7 @@ const AdminDashboard = () => {
     navigate("/AdminProfile")
   }
 
-  if (page === "admin") return <AdminControlPage onBack={() => setPage("dashboard")} />;
+  if (page === "admin") return <AdminControlPage onBack={() => setPage("dashboard")} adminToken={users.admin?.token} />;
   if (page === "farmer") return <FarmerControlPage onBack={() => setPage("dashboard")} />;
   if (page === "govt") return <GovtControlPage onBack={() => setPage("dashboard")} />;
 

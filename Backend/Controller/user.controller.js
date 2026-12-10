@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { Admin } from "../models/Admin.model.js";
 import { Farmer } from "../models/farmer.model.js";
@@ -62,12 +63,13 @@ export const farmerRegistration = async (req, res) => {
 
         return res.status(201).json({
             success: true,
-            message: "Farmer registered successfully",
+            message: "Registration submitted. Your account is waiting for admin approval.",
             user: {
                 id: farmer._id,
                 name: farmer.name,
                 mobile: farmer.mobile,
                 role: farmer.role,
+                approvalStatus: farmer.approvalStatus,
             },
         });
     } catch (error) {
@@ -106,6 +108,15 @@ export const farmerLogin = async (req, res) => {
             return res.status(401).json({
                 success: false,
                 message: "Invalid password",
+            });
+        }
+
+        if (farmer.approvalStatus && farmer.approvalStatus !== "approved") {
+            return res.status(403).json({
+                success: false,
+                message: farmer.approvalStatus === "pending"
+                    ? "Your account is waiting for admin approval."
+                    : "Your account has not been approved. Please contact the administrator.",
             });
         }
 
@@ -314,42 +325,59 @@ export const adminRegistration = async (req, res) => {
 };
 
 export const adminLogin = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+        if (!email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: "Email and password are required",
+            });
+        }
 
-    const { email, password } = req.body;
-    if (!email || !password) {
-        return res.status(400).json({
-            success: false,
-            message: "Email and password are required",
+        const admin = await Admin.findOne({ email });
+        if (!admin) {
+            return res.status(404).json({
+                success: false,
+                message: "Admin not found",
+            });
+        }
+
+        const isPasswordValid = await bcrypt.compare(password, admin.password);
+        if (!isPasswordValid) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid password",
+            });
+        }
+
+        if (!process.env.JWT_SECRET) {
+            console.error("JWT_SECRET is required to issue admin sessions");
+            return res.status(500).json({
+                success: false,
+                message: "Admin authentication is not configured",
+            });
+        }
+
+        const token = jwt.sign(
+            { role: "admin" },
+            process.env.JWT_SECRET,
+            { subject: String(admin._id), expiresIn: "8h" }
+        );
+        return res.status(200).json({
+            success: true,
+            message: "Admin logged in successfully",
+            token,
+            user: {
+                id: admin._id,
+                name: admin.name,
+                email: admin.email,
+                role: admin.role,
+            },
         });
+    } catch (error) {
+        console.error("ADMIN LOGIN ERROR:", error);
+        return res.status(500).json({ success: false, message: "Server error" });
     }
-
-    const admin = await Admin.findOne({ email });
-
-    if (!admin) {
-        return res.status(404).json({
-            success: false,
-            message: "Admin not found",
-        });
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, admin.password);
-
-    if (!isPasswordValid) {
-        return res.status(401).json({
-            success: false,
-            message: "Invalid password",
-        });
-    }
-    return res.status(200).json({
-        success: true,
-        message: "Admin logged in successfully",
-        user: {
-            id: admin._id,
-            name: admin.name,
-            email: admin.email,
-            role: admin.role,
-        },
-    });
 }
 
 export const getAdminProfile = async (req, res) => {
@@ -442,6 +470,35 @@ export const updateAdminProfile = async (req, res) => {
             success: false,
             message: "Server error",
         });
+    }
+};
+
+export const getAllAdmins = async (req, res) => {
+    try {
+        const admins = await Admin.find().select("-password").sort({ createdAt: -1 });
+        return res.status(200).json({ success: true, admins });
+    } catch (error) {
+        console.error("GET ADMINS ERROR:", error);
+        return res.status(500).json({ success: false, message: "Server error" });
+    }
+};
+
+export const deleteAdmin = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: "Invalid admin id" });
+        }
+
+        const admin = await Admin.findByIdAndDelete(id);
+        if (!admin) {
+            return res.status(404).json({ success: false, message: "Admin not found" });
+        }
+
+        return res.status(200).json({ success: true, message: "Admin deleted successfully" });
+    } catch (error) {
+        console.error("DELETE ADMIN ERROR:", error);
+        return res.status(500).json({ success: false, message: "Server error" });
     }
 };
 
@@ -655,6 +712,82 @@ export const getAllFarmers = async (req, res) => {
     }
 };
 
+export const getPendingFarmers = async (req, res) => {
+    try {
+        const farmers = await Farmer.find({ approvalStatus: "pending" })
+            .select("name mobile village district state createdAt approvalStatus")
+            .sort({ createdAt: 1 });
+        return res.status(200).json({ success: true, farmers });
+    } catch (error) {
+        console.error("GET PENDING FARMERS ERROR:", error);
+        return res.status(500).json({ success: false, message: "Server error" });
+    }
+};
+
+export const updateFarmerApproval = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { approvalStatus } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: "Invalid farmer id" });
+        }
+        if (!["approved", "rejected"].includes(approvalStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Approval status must be approved or rejected",
+            });
+        }
+
+        const farmer = await Farmer.findOneAndUpdate(
+            { _id: id, approvalStatus: "pending" },
+            { approvalStatus },
+            { new: true, runValidators: true }
+        ).select("name mobile approvalStatus");
+
+        if (!farmer) {
+            return res.status(404).json({
+                success: false,
+                message: "Pending farmer registration not found",
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: approvalStatus === "approved"
+                ? "Farmer approved successfully"
+                : "Farmer registration rejected",
+            farmer,
+        });
+    } catch (error) {
+        console.error("UPDATE FARMER APPROVAL ERROR:", error);
+        return res.status(500).json({ success: false, message: "Server error" });
+    }
+};
+
+export const deleteFarmer = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: "Invalid farmer id" });
+        }
+
+        const farmer = await Farmer.findByIdAndDelete(id);
+        if (!farmer) {
+            return res.status(404).json({ success: false, message: "Farmer not found" });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Farmer deleted successfully",
+        });
+    } catch (error) {
+        console.error("DELETE FARMER ERROR:", error);
+        return res.status(500).json({ success: false, message: "Server error" });
+    }
+};
+
 export const getAllGovt = async (req, res) => {
     try {
         const governmentUsers = await Govt.find()
@@ -672,5 +805,27 @@ export const getAllGovt = async (req, res) => {
             success: false,
             message: "Server error",
         });
+    }
+};
+
+export const deleteGovt = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: "Invalid government user id" });
+        }
+
+        const govt = await Govt.findByIdAndDelete(id);
+        if (!govt) {
+            return res.status(404).json({ success: false, message: "Government account not found" });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Government account deleted successfully",
+        });
+    } catch (error) {
+        console.error("DELETE GOVERNMENT USER ERROR:", error);
+        return res.status(500).json({ success: false, message: "Server error" });
     }
 };

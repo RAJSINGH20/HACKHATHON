@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import axios from "axios";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 const cardVariants = {
   hidden: { opacity: 0, y: 30, scale: 0.97 },
@@ -21,26 +24,23 @@ const contentVariants = {
   },
 };
 
-// Generates a unique Farmer AI UID, e.g. FARM-7K2X9P4Q
-const generateUid = () => {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no O/0/I/1 to avoid confusion
-  let code = "";
-  for (let i = 0; i < 8; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return `FARM-${code}`;
-};
-
 const FarmerRegister = () => {
   const [form, setForm] = useState({
-    phone: "",
+    name: "",
+    mobile: "",
+    aadhaar: "",
+    village: "",
+    district: "",
+    state: "",
     password: "",
     confirmPassword: "",
   });
-  const [uid, setUid] = useState(generateUid);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
+  const [registeredId, setRegisteredId] = useState("");
+  const [apiError, setApiError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -48,25 +48,17 @@ const FarmerRegister = () => {
     setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
-  const handleRegenerateUid = () => {
-    setUid(generateUid());
-  };
-
-  const handleCopyUid = async () => {
-    try {
-      await navigator.clipboard.writeText(uid);
-    } catch (err) {
-      // Clipboard API may be unavailable; fail silently
-    }
-  };
-
   const validate = () => {
     const next = {};
 
-    if (!form.phone.trim()) {
-      next.phone = "Enter a mobile number";
-    } else if (!/^\d{10}$/.test(form.phone.trim())) {
-      next.phone = "Enter a valid 10-digit mobile number";
+    if (!form.mobile.trim()) {
+      next.mobile = "Enter a mobile number";
+    } else if (!/^\d{10}$/.test(form.mobile.trim())) {
+      next.mobile = "Enter a valid 10-digit mobile number";
+    }
+
+    if (!/^\d{12}$/.test(form.aadhaar.trim())) {
+      next.aadhaar = "Enter a valid 12-digit Aadhaar number";
     }
 
     if (!form.password) {
@@ -83,16 +75,30 @@ const FarmerRegister = () => {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (validate()) {
-      // Hook up to your registration API here
-      console.log("Registering farmer:", {
-        phone: form.phone,
-        uid,
+    setApiError("");
+    if (!validate()) return;
+
+    setLoading(true);
+    try {
+      const { data } = await axios.post(`${API_URL}/api/auth/farmer_register`, {
+        name: form.name,
+        mobile: form.mobile,
+        aadhaar: form.aadhaar,
+        village: form.village,
+        district: form.district,
+        state: form.state,
         password: form.password,
       });
+      setRegisteredId(data.user.id);
       setSubmitted(true);
+    } catch (error) {
+      setApiError(
+        error.response?.data?.message || "Could not submit registration. Please try again."
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -166,22 +172,22 @@ const FarmerRegister = () => {
               </motion.div>
 
               <h2 className="text-3xl font-bold text-green-800 mt-5">
-                Registration Complete!
+                Registration submitted!
               </h2>
 
               <p className="text-gray-500 mt-3">
-                Your Farmer AI account has been created successfully.
+                Your account is waiting for admin approval. You can log in after it is approved.
               </p>
 
               <div className="mt-5 inline-block px-6 py-3 rounded-xl border border-green-200 bg-green-50/60">
-                <p className="text-xs text-gray-500">Your UID</p>
+                <p className="text-xs text-gray-500">Your registration ID</p>
                 <p className="font-mono tracking-wide text-green-800 text-lg font-semibold">
-                  {uid}
+                  {registeredId}
                 </p>
               </div>
 
               <p className="text-xs text-gray-400 mt-2">
-                Keep this UID safe — you'll need it along with your password to log in.
+                Keep this ID for your records. Use your mobile number to log in after approval.
               </p>
 
               <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
@@ -207,68 +213,51 @@ const FarmerRegister = () => {
               </h2>
 
               <p className="text-gray-500 mt-2">
-                Enter your mobile number, UID and a password
+                Enter your details. An admin must approve your account before you can log in.
               </p>
 
               <form className="mt-8 space-y-5" onSubmit={handleSubmit} noValidate>
-                {/* Mobile Number */}
-                <div>
+                {apiError && (
+                  <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+                    {apiError}
+                  </p>
+                )}
+                {[
+                  ["name", "Full name", "text", "Enter your full name"],
+                  ["mobile", "Mobile Number", "tel", "Enter 10-digit mobile number"],
+                  ["aadhaar", "Aadhaar Number", "text", "Enter 12-digit Aadhaar number"],
+                  ["village", "Village", "text", "Enter your village"],
+                  ["district", "District", "text", "Enter your district"],
+                  ["state", "State", "text", "Enter your state"],
+                ].map(([field, label, type, placeholder]) => (
+                  <div key={field}>
                   <label
-                    htmlFor="phone"
+                    htmlFor={field}
                     className="block font-semibold text-gray-700 mb-2"
                   >
-                    Mobile Number
+                    {label}
                   </label>
                   <input
-                    id="phone"
-                    name="phone"
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="Enter 10-digit mobile number"
-                    value={form.phone}
+                    id={field}
+                    name={field}
+                    type={type}
+                    required
+                    inputMode={field === "mobile" || field === "aadhaar" ? "numeric" : undefined}
+                    maxLength={field === "mobile" ? 10 : field === "aadhaar" ? 12 : undefined}
+                    placeholder={placeholder}
+                    value={form[field]}
                     onChange={handleChange}
                     className={`w-full px-5 py-4 border rounded-xl outline-none transition focus:ring-2 ${
-                      errors.phone
+                      errors[field]
                         ? "border-red-300 focus:ring-red-100"
                         : "border-gray-200 focus:border-green-500 focus:ring-green-100"
                     }`}
                   />
-                  {errors.phone && (
-                    <p className="text-red-500 text-sm mt-1">{errors.phone}</p>
+                  {errors[field] && (
+                    <p className="text-red-500 text-sm mt-1">{errors[field]}</p>
                   )}
-                </div>
-
-                {/* UID (auto-generated) */}
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-2">
-                    Your Farmer AI UID
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 px-5 py-4 border border-green-200 bg-green-50/60 rounded-xl font-mono tracking-wide text-green-800">
-                      {uid}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleCopyUid}
-                      className="px-4 py-4 rounded-xl border border-gray-200 text-gray-500 hover:text-green-700 hover:border-green-300 transition text-sm font-medium"
-                      title="Copy UID"
-                    >
-                      Copy
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRegenerateUid}
-                      className="px-4 py-4 rounded-xl border border-gray-200 text-gray-500 hover:text-green-700 hover:border-green-300 transition text-sm font-medium"
-                      title="Generate a new UID"
-                    >
-                      ↻
-                    </button>
                   </div>
-                  <p className="text-xs text-gray-500 mt-1">
-                    This UID is generated for you — save it, you'll use it to sign in.
-                  </p>
-                </div>
+                ))}
 
                 {/* Password */}
                 <div>
@@ -283,6 +272,8 @@ const FarmerRegister = () => {
                       id="password"
                       name="password"
                       type={showPassword ? "text" : "password"}
+                      required
+                      minLength={6}
                       placeholder="At least 6 characters"
                       value={form.password}
                       onChange={handleChange}
@@ -318,6 +309,7 @@ const FarmerRegister = () => {
                     id="confirmPassword"
                     name="confirmPassword"
                     type={showPassword ? "text" : "password"}
+                    required
                     placeholder="Re-enter password"
                     value={form.confirmPassword}
                     onChange={handleChange}
@@ -345,9 +337,10 @@ const FarmerRegister = () => {
 
                 <button
                   type="submit"
-                  className="w-full mt-2 bg-green-700 hover:bg-green-800 text-white py-4 rounded-xl font-semibold transition"
+                  disabled={loading}
+                  className="w-full mt-2 bg-green-700 hover:bg-green-800 text-white py-4 rounded-xl font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Register
+                  {loading ? "Submitting..." : "Submit for approval"}
                 </button>
               </form>
             </motion.div>
