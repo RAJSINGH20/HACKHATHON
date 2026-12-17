@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { Html5Qrcode } from "html5-qrcode";
 import { useNavigate } from "react-router-dom";
+import { downloadPurchaseReceipt } from "../../utils/downloadPurchaseReceipt.js";
 import {
   Landmark,
   ShieldCheck,
@@ -32,6 +33,7 @@ import {
   QrCode,
   ScanLine,
   LockKeyhole,
+  Download,
 } from "lucide-react";
 
 // ======================================================
@@ -1418,6 +1420,24 @@ const ControllerPage = ({ onBack }) => {
                                 }
                               />
 
+                              {booking.decision === "Accepted" && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await downloadPurchaseReceipt(booking);
+                                    } catch (error) {
+                                      console.error("RECEIPT PDF DOWNLOAD ERROR:", error);
+                                      window.alert("Could not generate the receipt PDF. Please try again.");
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-2 rounded-md border border-green-700 px-3 py-2 text-sm font-semibold text-green-800 hover:bg-green-50"
+                                >
+                                  <Download size={15} />
+                                  Download receipt PDF
+                                </button>
+                              )}
+
                               <button
                                 onClick={() =>
                                   toggleProcurementReview(booking, isOpen)
@@ -1563,14 +1583,20 @@ const ControllerPage = ({ onBack }) => {
 
                         {/* CHECK PANEL */}
 
-                        {isOpen && !verifiedFarmer && (
+                        {isOpen && booking.decision === "Accepted" && (
+                          <div className="border-t border-green-200 bg-green-50 p-4 text-sm font-medium text-green-800">
+                            Purchase completed. No further verification is required.
+                          </div>
+                        )}
+
+                        {isOpen && booking.decision !== "Accepted" && !verifiedFarmer && (
                           <div className="flex items-center gap-3 border-t border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                             <LockKeyhole size={18} className="shrink-0" />
                             Scan and verify this farmer's QR code before starting the procurement work.
                           </div>
                         )}
 
-                        {isOpen && verifiedFarmer && (
+                        {isOpen && booking.decision !== "Accepted" && verifiedFarmer && (
                           <div className="border-t border-slate-200 bg-slate-50 p-4 md:p-5">
 
                             <div className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4">
@@ -1761,15 +1787,17 @@ const ControllerPage = ({ onBack }) => {
 
                             {/* ACTION BAR */}
 
-                            <div className="flex flex-wrap items-center justify-between gap-4 mt-6">
-
-                              <p className="text-xs text-slate-500">
-                                Verify actual quantity and
-                                quality before completing
-                                the procurement decision.
+                            {booking.decision === "Accepted" ? (
+                              <p className="mt-6 rounded-lg bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">
+                                Purchase completed. This procurement record is locked.
                               </p>
+                            ) : (
+                              <div className="flex flex-wrap items-center justify-between gap-4 mt-6">
+                                <p className="text-xs text-slate-500">
+                                  Verify actual quantity and quality before completing the procurement decision.
+                                </p>
 
-                              <div className="flex flex-wrap gap-2">
+                                <div className="flex flex-wrap gap-2">
 
                                 {/* REJECT */}
 
@@ -1853,8 +1881,9 @@ const ControllerPage = ({ onBack }) => {
 
                                   Accept & Confirm Buy
                                 </button>
+                                </div>
                               </div>
-                            </div>
+                            )}
                           </div>
                         )}
                       </div>

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { QRCodeSVG } from "qrcode.react";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { downloadPurchaseReceipt } from "../../utils/downloadPurchaseReceipt.js";
 import {
   Sprout,
   Tractor,
@@ -31,6 +32,7 @@ import {
   Send,
   LoaderCircle,
   QrCode,
+  Download,
 } from "lucide-react";
 
 // ======================================================
@@ -1196,6 +1198,23 @@ const Farmer_Dashboard = () => {
                     )}
 
                     </button>
+                    {booking.decision === "Accepted" && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await downloadPurchaseReceipt(booking);
+                          } catch (error) {
+                            console.error("RECEIPT PDF DOWNLOAD ERROR:", error);
+                            window.alert("Could not generate the receipt PDF. Please try again.");
+                          }
+                        }}
+                        className="mt-3 inline-flex items-center gap-2 rounded-lg border border-green-700 px-4 py-2 text-sm font-semibold text-green-800 hover:bg-green-50"
+                      >
+                        <Download size={15} />
+                        Download receipt PDF
+                      </button>
+                    )}
                     {sectionTitle === "Pending" && (
                       <PendingBookingQr booking={booking} farmer={users.farmer} />
                     )}

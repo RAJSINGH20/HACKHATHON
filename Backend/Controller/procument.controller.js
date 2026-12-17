@@ -615,6 +615,13 @@ export const checkProcurement =
         });
       }
 
+      if (procurementBooking.decision === "Accepted") {
+        return res.status(409).json({
+          success: false,
+          message: "This purchase is already completed and cannot be changed.",
+        });
+      }
+
       const rate = getFixedRatePerKg(procurementBooking.product);
       if (!Number.isFinite(rate) || rate <= 0) {
         return res.status(503).json({
@@ -795,6 +802,13 @@ export const acceptProcurement =
           success: false,
           message:
             "Booking record not found",
+        });
+      }
+
+      if (procurementBooking.decision === "Accepted") {
+        return res.status(409).json({
+          success: false,
+          message: "This purchase has already been accepted.",
         });
       }
 
@@ -1011,6 +1025,13 @@ export const rejectProcurement =
           success: false,
           message:
             "Booking record not found",
+        });
+      }
+
+      if (procurementBooking.decision === "Accepted") {
+        return res.status(409).json({
+          success: false,
+          message: "This purchase is already completed and cannot be changed.",
         });
       }
 
