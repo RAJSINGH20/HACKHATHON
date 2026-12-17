@@ -176,7 +176,7 @@ const FarmerRegister = () => {
               </h2>
 
               <p className="text-gray-500 mt-3">
-                Your account is waiting for admin approval. You can log in after it is approved.
+                Your account has been registered successfully.
               </p>
 
               <div className="mt-5 inline-block px-6 py-3 rounded-xl border border-green-200 bg-green-50/60">
@@ -187,7 +187,7 @@ const FarmerRegister = () => {
               </div>
 
               <p className="text-xs text-gray-400 mt-2">
-                Keep this ID for your records. Use your mobile number to log in after approval.
+                Keep this ID for your records. Use your mobile number to log in.
               </p>
 
               <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>

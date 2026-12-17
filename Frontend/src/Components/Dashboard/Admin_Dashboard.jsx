@@ -189,8 +189,6 @@ const AdminControlPage = ({ onBack, adminToken }) => {
           </div>
         </div>
 
-          <PendingFarmerApprovals adminToken={adminToken} />
-
           <AccountManagement
             title="Admin accounts"
             endpoint={{ list: "get_admins", record: "admin", create: "admin_register" }}
@@ -227,91 +225,6 @@ const DataMessage = ({ children, retry }) => (
     {retry && <button onClick={retry} className="mt-3 font-semibold text-green-700 hover:underline">Try again</button>}
   </div>
 );
-
-const PendingFarmerApprovals = ({ adminToken }) => {
-  const [farmers, setFarmers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [updatingId, setUpdatingId] = useState("");
-
-  const loadPendingFarmers = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const { data } = await axios.get(
-        `${BACKEND_URL}/api/auth/farmers/pending-approval`,
-        { headers: { Authorization: `Bearer ${adminToken}` } }
-      );
-      setFarmers(data.farmers || []);
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || "Could not load pending farmer registrations.");
-    } finally {
-      setLoading(false);
-    }
-  }, [adminToken]);
-
-  useEffect(() => {
-    loadPendingFarmers();
-  }, [loadPendingFarmers]);
-
-  const decideFarmer = async (farmer, approvalStatus) => {
-    setUpdatingId(farmer._id);
-    setError("");
-    try {
-      await axios.patch(
-        `${BACKEND_URL}/api/auth/farmer/${farmer._id}/approval`,
-        { approvalStatus },
-        { headers: { Authorization: `Bearer ${adminToken}` } }
-      );
-      setFarmers((current) => current.filter((entry) => entry._id !== farmer._id));
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || "Could not update farmer approval.");
-    } finally {
-      setUpdatingId("");
-    }
-  };
-
-  return (
-    <section className="mt-8 rounded-xl border border-amber-200 bg-white p-6">
-      <h3 className="mb-4 font-serif text-lg text-green-900">Pending farmer approvals</h3>
-      {loading && <DataMessage>Loading pending registrations...</DataMessage>}
-      {!loading && error && <DataMessage retry={loadPendingFarmers}>{error}</DataMessage>}
-      {!loading && !error && farmers.length === 0 && <DataMessage>No farmer registrations are waiting for approval.</DataMessage>}
-      {!loading && farmers.length > 0 && (
-        <div className="divide-y divide-stone-100">
-          {farmers.map((farmer) => (
-            <div key={farmer._id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-              <div className="text-sm">
-                <p className="font-semibold text-stone-800">{farmer.name}</p>
-                <p className="text-stone-500">
-                  {farmer.mobile} · {farmer.village}, {farmer.district}, {farmer.state}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={updatingId === farmer._id}
-                  onClick={() => decideFarmer(farmer, "approved")}
-                  className="rounded-md bg-green-700 px-3 py-2 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-60"
-                >
-                  {updatingId === farmer._id ? "Saving..." : "Approve"}
-                </button>
-                <button
-                  type="button"
-                  disabled={updatingId === farmer._id}
-                  onClick={() => decideFarmer(farmer, "rejected")}
-                  className="rounded-md border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
-                >
-                  Reject
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-};
 
 const ADMIN_FIELDS = [
   { name: "name", label: "Full name" },

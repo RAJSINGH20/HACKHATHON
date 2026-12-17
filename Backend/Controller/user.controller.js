@@ -63,13 +63,12 @@ export const farmerRegistration = async (req, res) => {
 
         return res.status(201).json({
             success: true,
-            message: "Registration submitted. Your account is waiting for admin approval.",
+            message: "Farmer registered successfully.",
             user: {
                 id: farmer._id,
                 name: farmer.name,
                 mobile: farmer.mobile,
                 role: farmer.role,
-                approvalStatus: farmer.approvalStatus,
             },
         });
     } catch (error) {
@@ -108,15 +107,6 @@ export const farmerLogin = async (req, res) => {
             return res.status(401).json({
                 success: false,
                 message: "Invalid password",
-            });
-        }
-
-        if (farmer.approvalStatus && farmer.approvalStatus !== "approved") {
-            return res.status(403).json({
-                success: false,
-                message: farmer.approvalStatus === "pending"
-                    ? "Your account is waiting for admin approval."
-                    : "Your account has not been approved. Please contact the administrator.",
             });
         }
 

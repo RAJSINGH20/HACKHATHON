@@ -3,6 +3,7 @@
 // ======================================================
 
 import express from "express";
+import { getCropPriceEstimate } from "../Controller/pricePrediction.controller.js";
 
 import {
   assignProcurementSlot,
@@ -16,6 +17,9 @@ import {
 } from "../Controller/procument.controller.js";
 
 const router = express.Router();
+
+// GET /api/procurement/price-estimate?crop=Wheat&year=2026
+router.get("/price-estimate", getCropPriceEstimate);
 
 // ==========================================
 // Assign newly created farmer booking

@@ -1,0 +1,365 @@
+{
+  "dataset_name": "India Crop Historical Support Price Dataset",
+  "country": "India",
+  "currency": "INR",
+  "unit": "INR per kg",
+  "period": "2016-17 to 2025-26",
+  "conversion": "price_per_kg = price_per_quintal / 100",
+  "price_definition": "Government MSP for crops; Sugarcane uses FRP, not MSP.",
+  "important_note": "These are official support-price reference values, not actual daily or monthly mandi transaction prices. Use mandi data for market-price forecasting.",
+  "records": [
+    {
+      "crop": "Wheat",
+      "category": "Rabi",
+      "official_price_type": "MSP",
+      "variety_or_basis": "FAQ wheat",
+      "prices": [
+        {
+          "year": "2016-17",
+          "price_per_kg": 16.25,
+          "price_per_quintal": 1625
+        },
+        {
+          "year": "2017-18",
+          "price_per_kg": 17.35,
+          "price_per_quintal": 1735
+        },
+        {
+          "year": "2018-19",
+          "price_per_kg": 18.4,
+          "price_per_quintal": 1840
+        },
+        {
+          "year": "2019-20",
+          "price_per_kg": 19.25,
+          "price_per_quintal": 1925
+        },
+        {
+          "year": "2020-21",
+          "price_per_kg": 19.75,
+          "price_per_quintal": 1975
+        },
+        {
+          "year": "2021-22",
+          "price_per_kg": 20.15,
+          "price_per_quintal": 2015
+        },
+        {
+          "year": "2022-23",
+          "price_per_kg": 21.25,
+          "price_per_quintal": 2125
+        },
+        {
+          "year": "2023-24",
+          "price_per_kg": 22.75,
+          "price_per_quintal": 2275
+        },
+        {
+          "year": "2024-25",
+          "price_per_kg": 22.75,
+          "price_per_quintal": 2275
+        },
+        {
+          "year": "2025-26",
+          "price_per_kg": 24.25,
+          "price_per_quintal": 2425
+        }
+      ]
+    },
+    {
+      "crop": "Paddy",
+      "category": "Kharif",
+      "official_price_type": "MSP",
+      "variety_or_basis": "Common variety",
+      "prices": [
+        {
+          "year": "2016-17",
+          "price_per_kg": 14.7,
+          "price_per_quintal": 1470
+        },
+        {
+          "year": "2017-18",
+          "price_per_kg": 15.5,
+          "price_per_quintal": 1550
+        },
+        {
+          "year": "2018-19",
+          "price_per_kg": 17.5,
+          "price_per_quintal": 1750
+        },
+        {
+          "year": "2019-20",
+          "price_per_kg": 18.15,
+          "price_per_quintal": 1815
+        },
+        {
+          "year": "2020-21",
+          "price_per_kg": 18.68,
+          "price_per_quintal": 1868
+        },
+        {
+          "year": "2021-22",
+          "price_per_kg": 19.4,
+          "price_per_quintal": 1940
+        },
+        {
+          "year": "2022-23",
+          "price_per_kg": 20.4,
+          "price_per_quintal": 2040
+        },
+        {
+          "year": "2023-24",
+          "price_per_kg": 21.83,
+          "price_per_quintal": 2183
+        },
+        {
+          "year": "2024-25",
+          "price_per_kg": 23.0,
+          "price_per_quintal": 2300
+        },
+        {
+          "year": "2025-26",
+          "price_per_kg": 23.69,
+          "price_per_quintal": 2369
+        }
+      ]
+    },
+    {
+      "crop": "Mustard",
+      "category": "Rabi",
+      "official_price_type": "MSP",
+      "variety_or_basis": "Rapeseed and mustard",
+      "prices": [
+        {
+          "year": "2016-17",
+          "price_per_kg": 37.0,
+          "price_per_quintal": 3700
+        },
+        {
+          "year": "2017-18",
+          "price_per_kg": 40.0,
+          "price_per_quintal": 4000
+        },
+        {
+          "year": "2018-19",
+          "price_per_kg": 42.0,
+          "price_per_quintal": 4200
+        },
+        {
+          "year": "2019-20",
+          "price_per_kg": 44.25,
+          "price_per_quintal": 4425
+        },
+        {
+          "year": "2020-21",
+          "price_per_kg": 46.5,
+          "price_per_quintal": 4650
+        },
+        {
+          "year": "2021-22",
+          "price_per_kg": 50.5,
+          "price_per_quintal": 5050
+        },
+        {
+          "year": "2022-23",
+          "price_per_kg": 54.5,
+          "price_per_quintal": 5450
+        },
+        {
+          "year": "2023-24",
+          "price_per_kg": 56.5,
+          "price_per_quintal": 5650
+        },
+        {
+          "year": "2024-25",
+          "price_per_kg": 59.5,
+          "price_per_quintal": 5950
+        },
+        {
+          "year": "2025-26",
+          "price_per_kg": 59.5,
+          "price_per_quintal": 5950
+        }
+      ]
+    },
+    {
+      "crop": "Maize",
+      "category": "Kharif",
+      "official_price_type": "MSP",
+      "variety_or_basis": "Maize",
+      "prices": [
+        {
+          "year": "2016-17",
+          "price_per_kg": 13.65,
+          "price_per_quintal": 1365
+        },
+        {
+          "year": "2017-18",
+          "price_per_kg": 14.25,
+          "price_per_quintal": 1425
+        },
+        {
+          "year": "2018-19",
+          "price_per_kg": 17.0,
+          "price_per_quintal": 1700
+        },
+        {
+          "year": "2019-20",
+          "price_per_kg": 17.6,
+          "price_per_quintal": 1760
+        },
+        {
+          "year": "2020-21",
+          "price_per_kg": 18.5,
+          "price_per_quintal": 1850
+        },
+        {
+          "year": "2021-22",
+          "price_per_kg": 18.7,
+          "price_per_quintal": 1870
+        },
+        {
+          "year": "2022-23",
+          "price_per_kg": 19.62,
+          "price_per_quintal": 1962
+        },
+        {
+          "year": "2023-24",
+          "price_per_kg": 20.9,
+          "price_per_quintal": 2090
+        },
+        {
+          "year": "2024-25",
+          "price_per_kg": 22.25,
+          "price_per_quintal": 2225
+        },
+        {
+          "year": "2025-26",
+          "price_per_kg": 24.0,
+          "price_per_quintal": 2400
+        }
+      ]
+    },
+    {
+      "crop": "Sugarcane",
+      "category": "Commercial",
+      "official_price_type": "FRP",
+      "variety_or_basis": "Fair and Remunerative Price",
+      "prices": [
+        {
+          "year": "2016-17",
+          "price_per_kg": 2.3,
+          "price_per_quintal": 230
+        },
+        {
+          "year": "2017-18",
+          "price_per_kg": 2.55,
+          "price_per_quintal": 255
+        },
+        {
+          "year": "2018-19",
+          "price_per_kg": 2.75,
+          "price_per_quintal": 275
+        },
+        {
+          "year": "2019-20",
+          "price_per_kg": 2.75,
+          "price_per_quintal": 275
+        },
+        {
+          "year": "2020-21",
+          "price_per_kg": 2.85,
+          "price_per_quintal": 285
+        },
+        {
+          "year": "2021-22",
+          "price_per_kg": 2.9,
+          "price_per_quintal": 290
+        },
+        {
+          "year": "2022-23",
+          "price_per_kg": 3.05,
+          "price_per_quintal": 305
+        },
+        {
+          "year": "2023-24",
+          "price_per_kg": 3.15,
+          "price_per_quintal": 315
+        },
+        {
+          "year": "2024-25",
+          "price_per_kg": 3.4,
+          "price_per_quintal": 340
+        },
+        {
+          "year": "2025-26",
+          "price_per_kg": 3.55,
+          "price_per_quintal": 355
+        }
+      ]
+    },
+    {
+      "crop": "Cotton",
+      "category": "Kharif",
+      "official_price_type": "MSP",
+      "variety_or_basis": "Medium staple",
+      "prices": [
+        {
+          "year": "2016-17",
+          "price_per_kg": 38.6,
+          "price_per_quintal": 3860
+        },
+        {
+          "year": "2017-18",
+          "price_per_kg": 40.2,
+          "price_per_quintal": 4020
+        },
+        {
+          "year": "2018-19",
+          "price_per_kg": 51.5,
+          "price_per_quintal": 5150
+        },
+        {
+          "year": "2019-20",
+          "price_per_kg": 52.55,
+          "price_per_quintal": 5255
+        },
+        {
+          "year": "2020-21",
+          "price_per_kg": 55.15,
+          "price_per_quintal": 5515
+        },
+        {
+          "year": "2021-22",
+          "price_per_kg": 57.26,
+          "price_per_quintal": 5726
+        },
+        {
+          "year": "2022-23",
+          "price_per_kg": 60.8,
+          "price_per_quintal": 6080
+        },
+        {
+          "year": "2023-24",
+          "price_per_kg": 66.2,
+          "price_per_quintal": 6620
+        },
+        {
+          "year": "2024-25",
+          "price_per_kg": 71.21,
+          "price_per_quintal": 7121
+        },
+        {
+          "year": "2025-26",
+          "price_per_kg": 77.1,
+          "price_per_quintal": 7710
+        }
+      ]
+    }
+  ],
+  "sources": [
+    "Government of India, Agricultural Statistics at a Glance 2024, Table 2.71",
+    "Government of India, Department of Food and Public Distribution, MSP for Wheat and Rice",
+    "Government of India, PIB, FRP of sugarcane for past sugar seasons"
+  ]
+}

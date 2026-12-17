@@ -233,6 +233,7 @@ const ControllerPage = ({ onBack }) => {
   const [formData, setFormData] = useState({});
 
   const [submitting, setSubmitting] = useState({});
+  const [priceEstimateStatus, setPriceEstimateStatus] = useState({});
 
   const [qrInput, setQrInput] = useState("");
   const [qrLoading, setQrLoading] = useState(false);
@@ -531,6 +532,69 @@ const ControllerPage = ({ onBack }) => {
     }));
   };
 
+  const toggleProcurementReview = async (booking, isOpen) => {
+    if (isOpen) {
+      setOpenSlot(null);
+      return;
+    }
+
+    setOpenSlot(booking.bookingId);
+
+    setPriceEstimateStatus((previous) => ({
+      ...previous,
+      [booking.bookingId]: { loading: true, error: "" },
+    }));
+    setFormData((previous) => ({
+      ...previous,
+      [booking.bookingId]: {
+        ...(previous[booking.bookingId] || {}),
+        ratePerKg: "",
+      },
+    }));
+
+    try {
+      const { data } = await axios.get(
+        `${API_URL}/api/procurement/price-estimate`,
+        { params: { crop: booking.product } }
+      );
+      const estimatedRate = Number(data.estimate?.predicted_price_per_kg);
+
+      if (!Number.isFinite(estimatedRate) || estimatedRate <= 0) {
+        throw new Error("The prediction service returned an invalid price.");
+      }
+
+      setFormData((previous) => {
+        return {
+          ...previous,
+          [booking.bookingId]: {
+            ...(previous[booking.bookingId] || {}),
+            ratePerKg: String(estimatedRate),
+          },
+        };
+      });
+      setPriceEstimateStatus((previous) => ({
+        ...previous,
+        [booking.bookingId]: {
+          loading: false,
+          error: "",
+          year: data.estimate.year,
+          priceType: data.estimate.price_type,
+        },
+      }));
+    } catch (error) {
+      console.error("CROP PRICE ESTIMATE ERROR:", error);
+      setPriceEstimateStatus((previous) => ({
+        ...previous,
+        [booking.bookingId]: {
+          loading: false,
+          error:
+            error.response?.data?.message ||
+            "Could not load the fixed price. Please retry or contact support.",
+        },
+      }));
+    }
+  };
+
   // ====================================================
   // SAVE CHECK
   // ====================================================
@@ -540,10 +604,6 @@ const ControllerPage = ({ onBack }) => {
 
     const verifiedQuantity = Number(
       form.verifiedQuantity
-    );
-
-    const ratePerKg = Number(
-      form.ratePerKg
     );
 
     if (
@@ -560,11 +620,6 @@ const ControllerPage = ({ onBack }) => {
       return;
     }
 
-    if (!Number.isFinite(ratePerKg) || ratePerKg < 0) {
-      alert("Enter a valid rate per kg");
-      return;
-    }
-
     try {
       setSubmitting((previous) => ({
         ...previous,
@@ -577,7 +632,6 @@ const ControllerPage = ({ onBack }) => {
           verifiedQuantity,
           qualityGrade:
             form.qualityGrade || "A",
-          ratePerKg,
         }
       );
 
@@ -617,10 +671,6 @@ const ControllerPage = ({ onBack }) => {
 
     const qualityGrade = form.qualityGrade || "A";
 
-    const ratePerKg = Number(
-      form.ratePerKg
-    );
-
     if (
       !Number.isFinite(
         verifiedQuantity
@@ -642,14 +692,6 @@ const ControllerPage = ({ onBack }) => {
       return;
     }
 
-    if (
-      !Number.isFinite(ratePerKg) ||
-      ratePerKg <= 0
-    ) {
-      alert("Enter rate per kg");
-      return;
-    }
-
     try {
       setSubmitting((previous) => ({
         ...previous,
@@ -661,7 +703,6 @@ const ControllerPage = ({ onBack }) => {
         {
           verifiedQuantity,
           qualityGrade,
-          ratePerKg,
         }
       );
 
@@ -1251,6 +1292,8 @@ const ControllerPage = ({ onBack }) => {
                       submitting[
                         booking.bookingId
                       ];
+                    const priceEstimate =
+                      priceEstimateStatus[booking.bookingId];
 
                     const verifiedFarmer =
                       verifiedFarmers[booking.bookingId];
@@ -1377,11 +1420,7 @@ const ControllerPage = ({ onBack }) => {
 
                               <button
                                 onClick={() =>
-                                  setOpenSlot(
-                                    isOpen
-                                      ? null
-                                      : booking.bookingId
-                                  )
+                                  toggleProcurementReview(booking, isOpen)
                                 }
                                 className="inline-flex items-center gap-2 bg-blue-950 hover:bg-blue-900 text-white px-4 py-2 rounded-md text-sm font-semibold"
                               >
@@ -1637,23 +1676,32 @@ const ControllerPage = ({ onBack }) => {
                                   />
 
                                   <input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
+                                    type="text"
+                                    readOnly
                                     value={
                                       form.ratePerKg
                                     }
-                                    onChange={(e) =>
-                                      updateForm(
-                                        booking.bookingId,
-                                        "ratePerKg",
-                                        e.target.value
-                                      )
-                                    }
-                                    placeholder="Enter rate"
-                                    className="w-full pl-9 pr-3 py-2.5 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-blue-700"
+                                    aria-label="Fixed ML price per kg"
+                                    placeholder="Loading fixed price..."
+                                    className="w-full pl-9 pr-3 py-2.5 rounded-md border border-slate-300 bg-slate-100 text-sm cursor-not-allowed"
                                   />
                                 </div>
+                                {priceEstimate?.loading && (
+                                  <p className="mt-1 text-xs text-blue-700">
+                                    Predicting price from crop history...
+                                  </p>
+                                )}
+                                {priceEstimate?.year && (
+                                  <p className="mt-1 text-xs text-green-700">
+                                    Fixed ML price for {priceEstimate.year} using{" "}
+                                    {priceEstimate.priceType} history. Price cannot be changed.
+                                  </p>
+                                )}
+                                {priceEstimate?.error && (
+                                  <p className="mt-1 text-xs text-amber-700" role="status">
+                                    {priceEstimate.error}
+                                  </p>
+                                )}
                               </div>
 
                               {/* AMOUNT */}

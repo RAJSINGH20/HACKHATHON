@@ -2,12 +2,16 @@
 
 import Booking from "../models/Booking.js";
 import Procurement from "../models/procument.model.js";
+import { predictCropPrice } from "../Services/pricePrediction.service.js";
 
 // ======================================================
 // SLOT CONFIGURATION
 // ======================================================
 
 const SLOT_MINUTES = 30;
+
+const getFixedRatePerKg = (crop) =>
+  predictCropPrice(crop, new Date().getFullYear())?.predicted_price_per_kg;
 
 const SHIFTS = [
   {
@@ -569,14 +573,10 @@ export const checkProcurement =
       const {
         verifiedQuantity,
         qualityGrade,
-        ratePerKg,
       } = req.body;
 
       const quantity =
         Number(verifiedQuantity);
-
-      const rate =
-        Number(ratePerKg);
 
       // ------------------------------------------
       // Find Procurement document
@@ -615,6 +615,14 @@ export const checkProcurement =
         });
       }
 
+      const rate = getFixedRatePerKg(procurementBooking.product);
+      if (!Number.isFinite(rate) || rate <= 0) {
+        return res.status(503).json({
+          success: false,
+          message: "Fixed crop price is unavailable. Please try again later.",
+        });
+      }
+
       // ------------------------------------------
       // Validate quantity
       // ------------------------------------------
@@ -645,21 +653,6 @@ export const checkProcurement =
           success: false,
           message:
             "Quality grade must be A, B or C",
-        });
-      }
-
-      // ------------------------------------------
-      // Validate rate
-      // ------------------------------------------
-
-      if (
-        !Number.isFinite(rate) ||
-        rate < 0
-      ) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Invalid rate per kg",
         });
       }
 
@@ -774,7 +767,6 @@ export const acceptProcurement =
       const {
         verifiedQuantity,
         qualityGrade,
-        ratePerKg,
       } = req.body || {};
 
       const centre =
@@ -806,6 +798,14 @@ export const acceptProcurement =
         });
       }
 
+      const fixedRate = getFixedRatePerKg(procurementBooking.product);
+      if (!Number.isFinite(fixedRate) || fixedRate <= 0) {
+        return res.status(503).json({
+          success: false,
+          message: "Fixed crop price is unavailable. Please try again later.",
+        });
+      }
+
       // Update from req.body if supplied
       if (verifiedQuantity !== undefined && Number(verifiedQuantity) > 0) {
         procurementBooking.verifiedQuantity = Number(verifiedQuantity);
@@ -815,9 +815,7 @@ export const acceptProcurement =
         procurementBooking.qualityGrade = qualityGrade;
       }
 
-      if (ratePerKg !== undefined && Number(ratePerKg) > 0) {
-        procurementBooking.ratePerKg = Number(ratePerKg);
-      }
+      procurementBooking.ratePerKg = fixedRate;
 
       // ------------------------------------------
       // Must check quantity first
